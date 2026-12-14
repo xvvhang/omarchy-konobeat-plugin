@@ -46,7 +46,8 @@ Settings in the `konochi.konobeat` layout entry of `shell.json`:
 
 `Service.qml` runs one shared `audio_sampler.py` helper during media playback.
 The helper uses the existing `pw-cat` tool to capture the **default output sink's
-monitor**, not the microphone. It needs only Python's standard library. Raw audio
+monitor**, not the microphone. It uses numpy for the FFT when
+installed and falls back to Python's standard library otherwise. Raw audio
 stays in memory; no recordings are saved. Other sounds on the same output also
 affect the visualizers. With automatic PipeWire routing, output-monitor selection
 follows the session manager's default device policy.
@@ -67,7 +68,9 @@ The visualizer is hidden on pause. It is not a timed animation.
 The oscilloscope uses
 zero-crossing-aligned raw PCM samples from the mono mix,
 not synthesized frequency data. The QML renderer smooths levels and peak decay
-at about 30 FPS. Sampling stops on pause; failed capture is retried automatically.
+at about 30 FPS. Sampling, drawing and bar text scrolling stop on pause and while
+the bar is hidden, covered by a fullscreen window, or behind the lock screen;
+failed capture is retried automatically.
 Center Pulse expands symmetrically with measured channel volume and retains
 falling peak markers.
 
@@ -81,7 +84,7 @@ Test a finite real capture: `python3 -B audio_sampler.py --frames 5`
 
 ## Install and remove
 
-Requires Omarchy Quattro, Python 3 (standard library only), PipeWire's `pw-cat`,
+Requires Omarchy Quattro, Python 3 (numpy optional, for lower CPU use), PipeWire's `pw-cat`,
 and an MPRIS-compatible media player. No privileged setup or extra system service.
 This is a standalone plugin derived from Omarchy Media, not a development clone.
 Disable the stock widget to avoid duplicate controls and media notifications.

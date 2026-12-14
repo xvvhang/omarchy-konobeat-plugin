@@ -28,17 +28,29 @@ Item {
   onTextWidthChanged: Qt.callLater(reset)
   Component.onCompleted: Qt.callLater(reset)
 
-  SequentialAnimation {
+  // Step at about 30 FPS, like the visualizer. An animation would redraw the
+  // whole bar at the display's full refresh rate.
+  Timer {
     id: motion
-    loops: Animation.Infinite
-    PauseAnimation { duration: 1000 }
-    NumberAnimation {
-      target: root
-      property: "offset"
-      from: 0
-      to: -(first.implicitWidth + root.gap)
-      duration: Math.max(1500, (first.implicitWidth + root.gap) / root.speed * 1000)
-      easing.type: Easing.Linear
+    property double lastTick: 0
+    property double pauseUntil: 0
+    interval: 33
+    repeat: true
+    onRunningChanged: if (running) {
+      lastTick = Date.now()
+      pauseUntil = lastTick + 1000
+    }
+    onTriggered: {
+      var now = Date.now()
+      var elapsed = Math.min(100, now - lastTick)
+      lastTick = now
+      if (now < pauseUntil) return
+      var next = root.offset - root.speed * elapsed / 1000
+      if (next <= -(first.implicitWidth + root.gap)) {
+        next = 0
+        pauseUntil = now + 1000
+      }
+      root.offset = next
     }
   }
 

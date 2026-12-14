@@ -21,6 +21,26 @@ BarWidget {
   property bool popupOpen: false
 
   readonly property bool playing: activePlayer !== null && activePlayer.isPlaying
+  // Ask the bar to report fullscreen windows covering it.
+  readonly property bool acceptsUnderFullscreen: true
+  // Sample, draw and scroll only while playing and actually visible on screen.
+  readonly property bool animating: !!(playing && hasMedia && visible && bar
+    && !bar.barHidden && !bar.sessionLocked && !underFullscreen)
+  property var countedService: null
+
+  function updateVisibleBars() {
+    var service = animating ? mediaService : null
+    if (service === countedService) return
+    if (countedService) countedService.visibleBars--
+    if (service) service.visibleBars++
+    countedService = service
+  }
+
+  onAnimatingChanged: updateVisibleBars()
+  onMediaServiceChanged: updateVisibleBars()
+  Component.onCompleted: updateVisibleBars()
+  Component.onDestruction: if (countedService) countedService.visibleBars--
+
   readonly property var modes: ["peak", "led", "wave", "scope", "stereo", "breathing-dots", "outline", "center-pulse"]
   readonly property string displayMode: {
     var mode = String(setting("rhythmStyle", "peak"))
@@ -134,7 +154,7 @@ BarWidget {
         mode: root.displayMode
         foreground: root.bar.barForeground
         playing: root.playing
-        active: root.hasMedia && root.playing
+        active: root.animating
         spectrum: root.mediaService ? root.mediaService.audioBands : []
         waveform: root.mediaService ? root.mediaService.audioWaveform : []
         channels: root.mediaService ? root.mediaService.audioChannels : []
@@ -182,7 +202,7 @@ BarWidget {
       anchors.verticalCenter: parent.verticalCenter
       width: Math.min(implicitWidth, Math.max(0, root.maxWidth - Style.space(10)
         - visualSlot.width - row.spacing))
-      active: root.hasMedia && !root.vertical && root.labelFormat !== "none"
+      active: root.animating && !root.vertical && root.labelFormat !== "none"
     }
   }
 
