@@ -1,6 +1,7 @@
 """Read the default PipeWire output monitor; emit spectrum and PCM trace as JSON.
 
-Uses only Python's standard library and pw-cat. Audio is never saved to disk.
+Uses numpy when it is installed and plain Python otherwise, plus pw-cat.
+Audio is never saved to disk.
 """
 
 import argparse
@@ -12,6 +13,11 @@ import signal
 import struct
 import subprocess
 import sys
+
+try:
+    import numpy as np
+except ImportError:
+    np = None
 
 RATE = 24000
 SIZE = 1024
@@ -25,9 +31,10 @@ TWIDDLES = {
 EDGES = [45 * (10000 / 45) ** (i / BANDS) for i in range(BANDS + 1)]
 
 
-def analyze(samples):
-    """Hann-windowed radix-2 FFT plus a zero-crossing-aligned real PCM trace."""
-    samples = [v if math.isfinite(v) else 0.0 for v in samples]
+def fft_magnitudes(samples):
+    """Hann-windowed FFT magnitudes; the numpy path gives the same result much faster."""
+    if np is not None:
+        return (np.abs(np.fft.rfft(np.multiply(samples, WINDOW))[:SIZE // 2]) * (4 / SIZE)).tolist()
     values = [complex(samples[i] * WINDOW[i]) for i in ORDER]
     for size, twiddles in TWIDDLES.items():
         half = size // 2
@@ -37,7 +44,13 @@ def analyze(samples):
                 odd = twiddle * values[start + k + half]
                 values[start + k] = even + odd
                 values[start + k + half] = even - odd
-    magnitudes = [abs(v) * 4 / SIZE for v in values[:SIZE // 2]]
+    return [abs(v) * 4 / SIZE for v in values[:SIZE // 2]]
+
+
+def analyze(samples):
+    """Spectrum bands plus a zero-crossing-aligned real PCM trace."""
+    samples = [v if math.isfinite(v) else 0.0 for v in samples]
+    magnitudes = fft_magnitudes(samples)
     bands = []
     for lo, hi in zip(EDGES, EDGES[1:]):
         left = max(1, int(lo * SIZE / RATE))

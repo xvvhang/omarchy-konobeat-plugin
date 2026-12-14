@@ -15,7 +15,9 @@ Item {
   property int playSerial: 0
 
   // One shared monitor stream for every bar instance, never microphone input.
-  readonly property bool shouldSample: !!(activePlayer && activePlayer.isPlaying && hasMedia)
+  // Bar widgets count themselves in visibleBars while they can be seen.
+  property int visibleBars: 0
+  readonly property bool shouldSample: !!(visibleBars > 0 && activePlayer && activePlayer.isPlaying && hasMedia)
   property var audioBands: []
   property var audioWaveform: []
   property real audioRms: 0
